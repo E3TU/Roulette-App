@@ -21,7 +21,9 @@ Pick a colour, set a stake, spin. Land on your colour and you win the stake time
 
 ## Screenshots
 
-Drop screenshots in [`screenshots/`](screenshots).
+![Roulette App](screenshots/screenshot.png)
+
+Drop more screenshots in [`screenshots/`](screenshots).
 
 ## Getting started
 
