@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { unlock, tick, whoosh, win, lose, blip, isMuted, toggleMute } from '#lib/sfx.svelte.js';
+
   type Colour = 'Black' | 'Red' | 'Green' | 'Purple';
 
   const itemWidth = 112;
@@ -104,10 +106,17 @@
   let rafId = 0;
 
   function setBet(value: number) {
+    blip();
     bet = Math.min(maxBet, balance, Math.max(1, Math.floor(value) || 1));
   }
 
+  function pick(colour: Colour) {
+    blip();
+    choice = colour;
+  }
+
   function resetBalance() {
+    blip();
     balance = startingBalance;
     winner = null;
     lastDelta = 0;
@@ -115,6 +124,9 @@
 
   function spin(target = Math.floor(Math.random() * wheel.length)) {
     if (!canSpin || choice === null) return;
+
+    unlock();
+    whoosh();
 
     spinning = true;
     winner = null;
@@ -139,6 +151,8 @@
       lastDelta = returned - stake;
       spinning = false;
       winner = target;
+      if (won) win();
+      else lose();
     };
 
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -147,20 +161,30 @@
       return;
     }
 
-    const tick = (now: number) => {
+    const tick_ = (now: number) => {
       const p = Math.min(1, (now - t0) / spinDuration);
       x = wrap(from + d * easeOutQuad(p));
-      if (p < 1) rafId = requestAnimationFrame(tick);
+      tick();
+      if (p < 1) rafId = requestAnimationFrame(tick_);
       else finish();
     };
 
-    rafId = requestAnimationFrame(tick);
+    rafId = requestAnimationFrame(tick_);
   }
 
   $effect(() => () => cancelAnimationFrame(rafId));
 </script>
 
 <div class="container">
+  <button
+    class="mute"
+    onclick={toggleMute}
+    aria-label={isMuted() ? 'Unmute sounds' : 'Mute sounds'}
+    title={isMuted() ? 'Unmute sounds' : 'Mute sounds'}
+  >
+    {isMuted() ? '🔇' : '🔊'}
+  </button>
+
   <h1>Roulette App</h1>
 
   <div class="balance">
@@ -199,7 +223,7 @@
           class="choice"
           class:selected={choice === colour}
           style:--cell={effects[colour]}
-          onclick={() => (choice = colour)}
+          onclick={() => pick(colour)}
           disabled={spinning || broke}
         >
           {colour} <span class="odds">×{payouts[colour]}</span>
@@ -254,6 +278,16 @@
     flex-direction: column;
     align-items: center;
     gap: 1.25rem;
+    position: relative;
+  }
+  .mute {
+    position: absolute;
+    top: 1rem;
+    right: 0;
+    padding: 0.4rem 0.6rem;
+    background: #2c2c2c;
+    font-size: 1.1rem;
+    line-height: 1;
   }
   h1 {
     color: var(--white);
