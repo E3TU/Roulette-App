@@ -73,10 +73,21 @@
 
   const wheel = buildWheel();
 
+  const colours: Colour[] = ['Black', 'Red', 'Green', 'Purple'];
+  const startingBalance = 100;
+  const maxBet = 1000;
+
   let spinning = $state(false);
   let winner = $state<number | null>(null);
+  let balance = $state(startingBalance);
+  let bet = $state(10);
+  let choice = $state<Colour | null>(null);
+  let lastDelta = $state(0);
   let x = $state(0);
   let viewportWidth = $state(visibleCount * step);
+
+  const canSpin = $derived(!spinning && choice !== null && bet > 0 && bet <= balance);
+  const broke = $derived(balance <= 0);
 
   const total = wheel.length * step;
   const wrap = (v: number) => ((v % total) + total) % total;
@@ -92,11 +103,26 @@
 
   let rafId = 0;
 
+  function setBet(value: number) {
+    bet = Math.min(maxBet, balance, Math.max(1, Math.floor(value) || 1));
+  }
+
+  function resetBalance() {
+    balance = startingBalance;
+    winner = null;
+    lastDelta = 0;
+  }
+
   function spin(target = Math.floor(Math.random() * wheel.length)) {
-    if (spinning) return;
+    if (!canSpin || choice === null) return;
 
     spinning = true;
     winner = null;
+    lastDelta = 0;
+
+    const stake = bet;
+    const picked = choice;
+    balance -= stake;
 
     let d = wrap(centredX(target)) - x;
     if (d < 0) d += total;
@@ -106,6 +132,11 @@
     const t0 = performance.now();
 
     const finish = () => {
+      const color = wheel[target];
+      const won = color === picked;
+      const returned = won ? stake * payouts[color] : 0;
+      balance += returned;
+      lastDelta = returned - stake;
       spinning = false;
       winner = target;
     };
@@ -132,6 +163,10 @@
 <div class="container">
   <h1>Roulette App</h1>
 
+  <div class="balance">
+    Balance: <strong>{balance}</strong>
+  </div>
+
   <div
     class="roulette"
     bind:clientWidth={viewportWidth}
@@ -154,13 +189,59 @@
     </div>
   </div>
 
-  <button onclick={() => spin()} disabled={spinning}>
-    {spinning ? 'Spinning…' : 'Spin'}
-  </button>
+  <div class="betting">
+    <p class="prompt">
+      {choice ? `Betting ${bet} on ${choice}` : 'Pick a colour to bet on'}
+    </p>
+    <div class="choices">
+      {#each colours as colour (colour)}
+        <button
+          class="choice"
+          class:selected={choice === colour}
+          style:--cell={effects[colour]}
+          onclick={() => (choice = colour)}
+          disabled={spinning || broke}
+        >
+          {colour} <span class="odds">×{payouts[colour]}</span>
+        </button>
+      {/each}
+    </div>
+
+    <div class="stake">
+      <label class="bet-label" for="bet">Your bet</label>
+      <div class="stepper">
+        <button class="chip minus" onclick={() => setBet(bet - 10)} disabled={spinning || broke}>−10</button>
+        <input
+          id="bet"
+          type="number"
+          min="1"
+          max={Math.min(maxBet, Math.max(balance, 1))}
+          bind:value={bet}
+          onblur={() => setBet(bet)}
+          disabled={spinning || broke}
+        />
+        <button class="chip plus" onclick={() => setBet(bet + 10)} disabled={spinning || broke}>+10</button>
+      </div>
+      <button class="chip all-in" onclick={() => setBet(balance)} disabled={spinning || broke}>All in</button>
+    </div>
+  </div>
+
+  {#if broke}
+    <button class="reset" onclick={resetBalance}>Out of money — Reset balance</button>
+  {:else}
+    <button onclick={() => spin()} disabled={!canSpin}>
+      {spinning ? 'Spinning…' : choice ? `Spin ${bet} on ${choice}` : 'Pick a colour'}
+    </button>
+  {/if}
 
   <p class="result">
     {#if winner !== null}
       Result: <strong>{wheel[winner]}</strong> ×{payouts[wheel[winner]]}
+      {#if lastDelta > 0}
+        · Won <strong class="win">+{lastDelta}</strong>
+      {:else}
+        · Lost <strong class="lose">{lastDelta}</strong>
+      {/if}
     {:else}
       &nbsp;
     {/if}
@@ -178,6 +259,106 @@
     color: var(--white);
     margin-top: 2rem;
     font-size: 3rem;
+  }
+
+  .balance {
+    color: var(--white);
+    font-size: 1.25rem;
+  }
+  .balance strong {
+    color: #f5c542;
+  }
+
+  .prompt {
+    color: var(--white);
+    opacity: 0.85;
+    font-size: 1.05rem;
+    min-height: 1.3em;
+  }
+
+  .bet-label {
+    color: var(--white);
+    opacity: 0.85;
+    font-size: 0.9rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .betting {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .choices {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+
+  .choice {
+    padding: 0.6rem 1rem;
+    background: var(--cell);
+    border: 2px solid transparent;
+    border-radius: 12px;
+  }
+  .choice.selected {
+    border-color: #f5c542;
+    box-shadow: 0 0 0 2px rgba(245, 197, 66, 0.35);
+  }
+  .odds {
+    opacity: 0.8;
+    font-weight: 400;
+  }
+
+  .stake {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .stepper {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .all-in {
+    background: #f5c542;
+    color: #fff;
+  }
+  .chip.minus {
+    background: #b0232c;
+  }
+  .chip.plus {
+    background: #1f7a4c;
+  }
+  .stake input {
+    width: 6rem;
+    padding: 0.5rem 0.75rem;
+    border: 0;
+    border-radius: 999px;
+    text-align: center;
+    font: 600 1rem/1 system-ui, sans-serif;
+    background: #2c2c2c;
+    color: var(--white);
+  }
+  .chip {
+    padding: 0.5rem 0.9rem;
+    background: #2c2c2c;
+    border-radius: 999px;
+    font-size: 0.9rem;
+  }
+  .chip:not(:disabled):hover {
+    filter: brightness(1.2);
+  }
+
+  .win {
+    color: #f5c542;
+  }
+  .lose {
+    color: #b0232c;
   }
 
   .roulette {
@@ -232,6 +413,10 @@
   button:disabled {
     opacity: 0.5;
     cursor: default;
+  }
+
+  .reset {
+    background: #b0232c;
   }
 
   .result {
