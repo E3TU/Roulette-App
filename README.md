@@ -1,56 +1,45 @@
-# sv
+# Roulette App
 
-Everything you need to build a Svelte project, powered by [`sv`](https://github.com/sveltejs/cli).
+Colour betting roulette built with SvelteKit 5.
 
-## Creating a project
+Pick a colour, set a stake, spin. Land on your colour and you win the stake times the payout.
 
-If you're seeing this, you've probably already done this step. Congrats!
+| Colour | Payout |
+| ------ | ------ |
+| Black  | ×2     |
+| Red    | ×2     |
+| Purple | ×7     |
+| Green  | ×14    |
 
-```sh
-# create a new project
-npx sv create my-app
-```
+## Features
 
-To recreate this project with the same configuration:
+- Animated wheel with 31 slots (14 Black, 14 Red, 2 Purple, 1 Green)
+- Betting: stake input, +/−10, All in, max bet 1000
+- Bankroll starts at 100, kept in memory
+- Synthesized sound effects via Web Audio API, mute toggle
+- No backend, no dependencies beyond SvelteKit and Overpass font
 
-```sh
-# recreate this project
-npx sv@1.1.1 create --template minimal --types ts --add prettier --install npm Roulette-App
-```
+## Screenshots
 
-## Adding features
+Drop screenshots in [`screenshots/`](screenshots).
 
-Add features to your project with `sv add`:
-
-```sh
-npx sv add
-```
-
-For example, to add Tailwind CSS:
+## Getting started
 
 ```sh
-npx sv add tailwindcss
-```
-
-## Developing
-
-Once you've created a project and installed dependencies with `npm install` (or `pnpm install` or `yarn`), start a development server:
-
-```sh
+npm install
 npm run dev
-
-# or start the server and open the app in a new browser tab
-npm run dev -- --open
 ```
 
-## Building
+Open http://localhost:5173.
 
-To create a production version of your app:
+## Scripts
 
 ```sh
-npm run build
+npm run check    # svelte-check
+npm run build    # production build
+npm run preview  # preview build
 ```
 
-You can preview the production build with `npm run preview`.
+## License
 
-> To deploy your app, you may need to install an [adapter](https://svelte.dev/docs/kit/adapters) for your target environment.
+MIT
